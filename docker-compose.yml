@@ -1,0 +1,46 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: dvls-db
+    restart: always
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=Devolutions2025!
+    ports:
+      - "1433:1433"
+    healthcheck:
+      # Ensures SQL is fully booted before DVLS attempts to connect
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "Devolutions2025!", "-Q", "SELECT 1", "-C"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dvls:
+    image: devolutions/devolutions-server:release-2025.3
+    container_name: dvls-server
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Database Connection
+      - DATABASE_HOST=db
+      - DATABASE_NAME=DVLS
+      - DATABASE_USERNAME=sa
+      - DATABASE_PASSWORD=Devolutions2025!
+
+      # Identity & Networking (The fix for OAuth error
+      - HOSTNAME=172.24.83.114
+      - WEB_SCHEME=http
+      - PORT=8080
+
+      # Set to 'true' for the very first run, then change to 'false' and run:
+      # 'docker compose up -d' again
+      - DVLS_INIT=true
+    ports:
+      - "8080:8080"
+    volumes:
+      - dvls-data:/opt/devolutions/dvls/App_Data
+
+volumes:
+  dvls-data:
